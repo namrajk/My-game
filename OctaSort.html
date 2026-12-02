@@ -1,0 +1,1581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>OctaSort — Octagonal Conveyor Puzzle</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100%;
+      overflow-y: auto;
+      overscroll-behavior-y: auto;
+      background-color: #0b0f19;
+      font-family: 'Inter', sans-serif;
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    #topToolbar {
+      background: linear-gradient(180deg, #090d16 0%, #0d1322 100%);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.55);
+      max-height: 45vh;
+      overflow-y: auto;
+    }
+    #playArea {
+      flex: 1 0 auto;
+      position: relative;
+      width: 100%;
+      height: clamp(380px, 74dvh, 780px);
+      min-height: 380px;
+      background-color: #070a12;
+    }
+    @media (max-width: 639px) and (orientation: portrait) {
+      #playArea {
+        width: 100%;
+        height: 410px;
+        min-height: 410px;
+      }
+    }
+    @media (orientation: landscape) and (max-height: 500px) {
+      #playArea {
+        height: clamp(320px, 85dvh, 520px);
+      }
+    }
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: default;
+      touch-action: none;
+    }
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+    }
+    .tool-group {
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+    }
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .btn-arcade {
+      transition: transform 0.12s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+    }
+    .btn-arcade:active {
+      transform: scale(0.95);
+    }
+  </style>
+</head>
+<body>
+  <!-- Top Toolbar -->
+  <header id="topToolbar" class="z-20 w-full px-2 sm:px-5 py-1 sm:py-2 flex flex-wrap items-center justify-between gap-1 sm:gap-2 shrink-0">
+    <div class="flex items-center gap-1.5 sm:gap-2">
+      <div class="w-6 h-6 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-gradient-to-br from-cyan-400 via-blue-500 to-purple-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+        <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2" />
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-xs sm:text-base font-extrabold tracking-tight text-white leading-none">OctaSort</h1>
+        <p class="text-[10px] text-slate-400 font-medium hidden sm:block mt-0.5">32 Cubes • 8 Levels</p>
+      </div>
+      <button id="helpBtn" title="How to Play" class="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-slate-800/90 hover:bg-slate-700 border border-slate-600/50 text-[11px] sm:text-xs font-bold text-slate-200 flex items-center justify-center btn-arcade">
+        ?
+      </button>
+    </div>
+
+    <!-- Live Metrics -->
+    <div class="flex items-center gap-1.5 sm:gap-4 tool-group px-2 sm:px-3.5 py-0.5 sm:py-1.5 rounded-xl">
+      <div class="flex flex-col items-center">
+        <span class="text-[8px] sm:text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Lvl</span>
+        <span id="levelDisplay" class="mono text-[11px] sm:text-base font-bold text-purple-300">LVL 1</span>
+      </div>
+      <div class="w-px h-4 sm:h-6 bg-slate-700/70"></div>
+      <div class="flex flex-col items-center">
+        <span class="text-[8px] sm:text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Time</span>
+        <span id="timerDisplay" class="mono text-[11px] sm:text-base font-bold text-cyan-300">00:00.0</span>
+      </div>
+      <div class="w-px h-4 sm:h-6 bg-slate-700/70"></div>
+      <div class="flex flex-col items-center">
+        <span class="text-[8px] sm:text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Belt</span>
+        <span id="beltDisplay" class="mono text-[11px] sm:text-base font-bold text-amber-300">0 / 7</span>
+      </div>
+      <div class="w-px h-4 sm:h-6 bg-slate-700/70 hidden sm:block"></div>
+      <div class="hidden sm:flex flex-col items-center">
+        <span class="text-[8px] sm:text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Moves</span>
+        <span id="movesDisplay" class="mono text-[11px] sm:text-base font-bold text-slate-100">0</span>
+      </div>
+      <div class="w-px h-4 sm:h-6 bg-slate-700/70"></div>
+      <div class="flex flex-col items-center">
+        <span class="text-[8px] sm:text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Trays</span>
+        <span id="solvedDisplay" class="mono text-[11px] sm:text-base font-bold text-emerald-400">0 / 8</span>
+      </div>
+    </div>
+
+    <!-- Mobile Quick Actions (Toggle Controls + Fullscreen) -->
+    <div class="flex sm:hidden items-center gap-1">
+      <button id="fullscreenBtnMobile" title="Fullscreen" class="tool-group px-2 py-1 rounded-lg text-[11px] font-bold text-cyan-300 btn-arcade">
+        ⛶
+      </button>
+      <button id="toggleControlsBtn" title="Levels & Controls" class="tool-group px-2 py-1 rounded-lg text-[11px] font-bold text-slate-200 btn-arcade">
+        ☰
+      </button>
+    </div>
+
+    <!-- Controls (collapsible on mobile so canvas gets maximum height) -->
+    <div id="controlsDrawer" class="hidden sm:flex w-full sm:w-auto flex-wrap items-center justify-between sm:justify-end gap-1 sm:gap-2 pt-1 sm:pt-0 border-t border-slate-800/80 sm:border-0">
+      <div class="tool-group px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-xl flex items-center gap-0.5 sm:gap-1" title="Belt Speed">
+        <span class="text-[9px] sm:text-[10px] uppercase tracking-wider text-slate-400 font-bold px-1 hidden sm:inline">Speed</span>
+        <button data-speed="0.5" title="Fast" class="speed-btn px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-lg text-[10px] sm:text-[11px] font-bold bg-cyan-500 text-slate-950 transition">F</button>
+        <button data-speed="0.25" title="Medium" class="speed-btn px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-lg text-[10px] sm:text-[11px] font-bold text-slate-300 hover:bg-slate-800 transition">M</button>
+        <button data-speed="0.125" title="Slow" class="speed-btn px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-lg text-[10px] sm:text-[11px] font-bold text-slate-300 hover:bg-slate-800 transition">S</button>
+      </div>
+
+      <div class="tool-group px-1 sm:px-1.5 py-0.5 sm:py-1 rounded-xl flex items-center gap-0.5" title="Select Level (L1 - L8)">
+        <span class="text-[9px] sm:text-[10px] uppercase tracking-wider text-slate-400 font-bold px-1 hidden sm:inline">Lvl</span>
+        <button data-lvl="1" class="lvl-btn min-w-[26px] sm:min-w-0 px-1.5 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold bg-purple-400 text-slate-950 transition">1</button>
+        <button data-lvl="2" class="lvl-btn min-w-[26px] sm:min-w-0 px-1.5 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold text-slate-300 hover:bg-slate-800 transition">2</button>
+        <button data-lvl="3" class="lvl-btn min-w-[26px] sm:min-w-0 px-1.5 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold text-slate-300 hover:bg-slate-800 transition">3</button>
+        <button data-lvl="4" class="lvl-btn min-w-[26px] sm:min-w-0 px-1.5 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold text-slate-300 hover:bg-slate-800 transition">4</button>
+        <button data-lvl="5" class="lvl-btn min-w-[26px] sm:min-w-0 px-1.5 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold text-slate-300 hover:bg-slate-800 transition">5</button>
+        <button data-lvl="6" class="lvl-btn min-w-[26px] sm:min-w-0 px-1.5 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold text-slate-300 hover:bg-slate-800 transition">6</button>
+        <button data-lvl="7" class="lvl-btn min-w-[26px] sm:min-w-0 px-1.5 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold text-slate-300 hover:bg-slate-800 transition">7</button>
+        <button data-lvl="8" class="lvl-btn min-w-[26px] sm:min-w-0 px-1.5 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold text-slate-300 hover:bg-slate-800 transition">8</button>
+      </div>
+
+      <button id="fullscreenBtn" title="Toggle Fullscreen" class="hidden sm:flex tool-group hover:bg-slate-800/90 text-cyan-300 px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold items-center btn-arcade">
+        ⛶
+      </button>
+      <button id="soundBtn" title="Toggle Sound" class="tool-group hover:bg-slate-800/90 text-slate-200 px-2 sm:px-3 py-0.5 sm:py-1.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 btn-arcade">
+        <span id="soundIcon">🔊</span>
+      </button>
+      <button id="replayBtn" title="Restart Same Board" class="tool-group hover:bg-slate-800/90 text-slate-200 px-2 sm:px-3 py-0.5 sm:py-1.5 rounded-xl text-[11px] sm:text-sm font-semibold btn-arcade">
+        Restart
+      </button>
+      <button id="restartBtn" class="bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white px-2 sm:px-3.5 py-0.5 sm:py-1.5 rounded-xl text-[11px] sm:text-sm font-bold shadow-lg shadow-cyan-500/25 btn-arcade">
+        New
+      </button>
+    </div>
+  </header>
+
+  <!-- Play Area -->
+  <main id="playArea">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Toast Notification -->
+    <div id="toastBanner" class="absolute top-3 left-1/2 -translate-x-1/2 z-30 pointer-events-none opacity-0 transition-all duration-200 transform -translate-y-2">
+      <div id="toastBox" class="px-5 py-2 rounded-2xl bg-rose-600/95 border border-rose-300/60 text-white font-extrabold text-sm sm:text-base tracking-wide shadow-[0_0_25px_rgba(225,29,72,0.65)] flex items-center gap-2">
+        <span>⚠️</span>
+        <span id="toastText">BELT FULL!</span>
+      </div>
+    </div>
+
+    <!-- Bottom Instruction Pill -->
+    <div id="hintBanner" class="absolute bottom-2 left-1/2 -translate-x-1/2 z-10 pointer-events-none px-3 py-1 rounded-full glass-panel text-[10px] sm:text-xs text-slate-300 text-center max-w-[94vw] truncate">
+      <span id="hintText">Level 1: Belt Capacity 7 • Match cube color to tray (any tray)</span>
+    </div>
+  </main>
+
+  <!-- Help Modal -->
+  <div id="helpModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+    <div class="glass-panel max-w-md w-full rounded-3xl p-6 border border-slate-700/80 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-extrabold text-white flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>
+          How to Play OctaSort
+        </h2>
+        <button id="closeHelpBtn" class="w-8 h-8 rounded-full bg-slate-800/80 hover:bg-slate-700 text-slate-300 font-bold flex items-center justify-center btn-arcade">
+          ✕
+        </button>
+      </div>
+      <ul class="space-y-2.5 text-xs sm:text-sm text-slate-300 leading-relaxed">
+        <li class="flex gap-2.5">
+          <span class="text-cyan-400 font-bold">1.</span>
+          <span>Click any of the <strong>8 trays</strong> to send its front cube onto the clockwise conveyor belt.</span>
+        </li>
+        <li class="flex gap-2.5">
+          <span class="text-amber-400 font-bold">2.</span>
+          <span>Cubes move clockwise around the belt and enter empty trays or trays whose front cube matches their color.</span>
+        </li>
+        <li class="flex gap-2.5">
+          <span class="text-purple-400 font-bold">3.</span>
+          <span>Levels 1–8 adjust belt capacity, color matching, and home-color bonuses. If the belt fills up with no valid moves, the game is <strong>HANGED</strong>.</span>
+        </li>
+      </ul>
+      <button id="startPlayingBtn" class="mt-6 w-full py-2.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 font-bold text-white shadow-lg shadow-cyan-500/25 btn-arcade">
+        Got It
+      </button>
+    </div>
+  </div>
+
+  <!-- Hanged Modal -->
+  <div id="hangedModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+    <div class="glass-panel max-w-sm w-full rounded-3xl p-6 text-center border border-rose-500/50 shadow-[0_0_40px_rgba(225,29,72,0.35)]">
+      <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-rose-500/20 border border-rose-400/50 flex items-center justify-center text-2xl">
+        🛑
+      </div>
+      <h2 class="text-2xl font-extrabold text-rose-400 mb-1">GAME HANGED!</h2>
+      <p class="text-xs sm:text-sm text-slate-300 mb-5 leading-relaxed">
+        The belt reached max capacity (<strong id="hangedCapText">5 / 5 cubes</strong>) and no cube can enter a tray.
+      </p>
+      <div class="grid grid-cols-2 gap-3 mb-6">
+        <div class="bg-slate-900/80 rounded-2xl p-3 border border-slate-800">
+          <div class="text-[11px] uppercase tracking-wider text-slate-400">Elapsed Time</div>
+          <div id="hangedTime" class="mono text-base font-bold text-cyan-300 mt-0.5">00:00.0</div>
+        </div>
+        <div class="bg-slate-900/80 rounded-2xl p-3 border border-slate-800">
+          <div class="text-[11px] uppercase tracking-wider text-slate-400">Solved Trays</div>
+          <div id="hangedSolved" class="mono text-base font-bold text-amber-400 mt-0.5">0 / 8</div>
+        </div>
+      </div>
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <button id="hangedReplayBtn" class="flex-1 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600/60 font-bold text-white text-sm btn-arcade">
+          Restart Same
+        </button>
+        <button id="hangedNewBtn" class="flex-1 py-3 rounded-2xl bg-gradient-to-r from-rose-500 to-orange-500 hover:from-rose-400 hover:to-orange-400 font-bold text-white text-sm shadow-lg shadow-rose-500/25 btn-arcade">
+          New Game
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Win Modal -->
+  <div id="winModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+    <div class="glass-panel max-w-sm w-full rounded-3xl p-6 text-center border border-emerald-500/40 shadow-2xl">
+      <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-2xl">
+        🏆
+      </div>
+      <h2 id="winTitle" class="text-2xl font-extrabold text-white mb-1">Level Complete!</h2>
+      <p id="winSubtitle" class="text-xs text-slate-400 mb-5">All 32 cubes organized across 8 trays.</p>
+      <div class="grid grid-cols-2 gap-3 mb-6">
+        <div class="bg-slate-900/80 rounded-2xl p-3 border border-slate-800">
+          <div class="text-[11px] uppercase tracking-wider text-slate-400">Final Time</div>
+          <div id="finalTime" class="mono text-lg font-bold text-cyan-300 mt-0.5">00:00.0</div>
+        </div>
+        <div class="bg-slate-900/80 rounded-2xl p-3 border border-slate-800">
+          <div class="text-[11px] uppercase tracking-wider text-slate-400">Total Moves</div>
+          <div id="finalMoves" class="mono text-lg font-bold text-emerald-400 mt-0.5">0</div>
+        </div>
+      </div>
+      <button id="playAgainBtn" class="w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-600 hover:from-emerald-400 hover:to-cyan-500 font-bold text-white shadow-lg shadow-emerald-500/25 btn-arcade">
+        Play Again
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const playArea = document.getElementById('playArea');
+
+      const levelDisplay = document.getElementById('levelDisplay');
+      const timerDisplay = document.getElementById('timerDisplay');
+      const beltDisplay = document.getElementById('beltDisplay');
+      const movesDisplay = document.getElementById('movesDisplay');
+      const solvedDisplay = document.getElementById('solvedDisplay');
+      const restartBtn = document.getElementById('restartBtn');
+      const replayBtn = document.getElementById('replayBtn');
+      const soundBtn = document.getElementById('soundBtn');
+      const soundIcon = document.getElementById('soundIcon');
+      const helpBtn = document.getElementById('helpBtn');
+      const helpModal = document.getElementById('helpModal');
+      const closeHelpBtn = document.getElementById('closeHelpBtn');
+      const startPlayingBtn = document.getElementById('startPlayingBtn');
+      const winModal = document.getElementById('winModal');
+      const winTitleEl = document.getElementById('winTitle');
+      const winSubtitleEl = document.getElementById('winSubtitle');
+      const finalTimeEl = document.getElementById('finalTime');
+      const finalMovesEl = document.getElementById('finalMoves');
+      const playAgainBtn = document.getElementById('playAgainBtn');
+      const hangedModal = document.getElementById('hangedModal');
+      const hangedTimeEl = document.getElementById('hangedTime');
+      const hangedSolvedEl = document.getElementById('hangedSolved');
+      const hangedCapTextEl = document.getElementById('hangedCapText');
+      const hangedReplayBtn = document.getElementById('hangedReplayBtn');
+      const hangedNewBtn = document.getElementById('hangedNewBtn');
+      const toastBanner = document.getElementById('toastBanner');
+      const toastBox = document.getElementById('toastBox');
+      const toastText = document.getElementById('toastText');
+      const hintTextEl = document.getElementById('hintText');
+      const speedButtons = document.querySelectorAll('.speed-btn');
+      const lvlButtons = document.querySelectorAll('.lvl-btn');
+      const toggleControlsBtn = document.getElementById('toggleControlsBtn');
+      const controlsDrawer = document.getElementById('controlsDrawer');
+      const fullscreenBtn = document.getElementById('fullscreenBtn');
+      const fullscreenBtnMobile = document.getElementById('fullscreenBtnMobile');
+      const topToolbar = document.getElementById('topToolbar');
+      const openMenuBtn = document.getElementById('openMenuBtn');
+      const hideMenuBtn = document.getElementById('hideMenuBtn');
+
+      const COLORS = [
+        { id: 'white',  name: 'White',  top: '#ffffff', left: '#e2e8f0', right: '#cbd5e1', stroke: '#94a3b8' },
+        { id: 'red',    name: 'Red',    top: '#ef4444', left: '#b91c1c', right: '#7f1d1d', stroke: '#fca5a5' },
+        { id: 'yellow', name: 'Yellow', top: '#fef08a', left: '#facc15', right: '#ca8a04', stroke: '#fef9c3' },
+        { id: 'green',  name: 'Green',  top: '#6ee7b7', left: '#10b981', right: '#047857', stroke: '#a7f3d0' },
+        { id: 'blue',   name: 'Blue',   top: '#7dd3fc', left: '#0ea5e9', right: '#0369a1', stroke: '#bae6fd' },
+        { id: 'black',  name: 'Black',  top: '#475569', left: '#1e293b', right: '#090d16', stroke: '#94a3b8' },
+        { id: 'pink',   name: 'Pink',   top: '#ff9ce3', left: '#ff47c2', right: '#db2777', stroke: '#ffffff' },
+        { id: 'purple', name: 'Purple', top: '#c084fc', left: '#7e22ce', right: '#4c1d95', stroke: '#e9d5ff' }
+      ];
+      const COLOR_MAP = Object.fromEntries(COLORS.map(c => [c.id, c]));
+
+      function getTrayHomeColor(trayIdx) {
+        return COLORS[(trayIdx + 7) % 8];
+      }
+
+      let currentLevel = 1;
+      let completedLevels = new Set();
+      try {
+        const saved = JSON.parse(localStorage.getItem('octasort_completed_levels') || '[]');
+        if (Array.isArray(saved)) {
+          saved.forEach(n => {
+            if (Number.isInteger(n) && n >= 1 && n <= 8) completedLevels.add(n);
+          });
+        }
+      } catch (e) {
+        // Ignore storage restrictions inside sandboxed Google Sites iframes
+      }
+      function saveCompletedLevels() {
+        try {
+          localStorage.setItem('octasort_completed_levels', JSON.stringify([...completedLevels]));
+        } catch (e) {
+          // Ignore storage restrictions
+        }
+      }
+      let speedMultiplier = 0.5;
+      let maxBeltCubes = 7;
+      let trays = [];
+      let initialSnapshot = [];
+      let beltCubes = [];
+      let enteringCubes = [];
+      let particles = [];
+      let moves = 0;
+      let elapsedMs = 0;
+      let timerRunning = false;
+      let gameWon = false;
+      let gameHanged = false;
+      let hoveredTray = -1;
+      let beltAnimOffset = 0;
+      let beltFullFlash = 0;
+      let bonusSlotsAwarded = 0;
+      let level3BonusTray = -1;
+      let oceanWaveTime = 0;
+      let winBannerTimeout = null;
+      let soundEnabled = true;
+      let audioReady = false;
+      let synth = null;
+      let toastTimeout = null;
+
+      let layout = {
+        cx: 0,
+        cy: 0,
+        octRadius: 140,
+        sideLen: 100,
+        trayWidth: 28,
+        trayLength: 92,
+        padRadius: 260,
+        beltPath: [],
+        beltTotalLen: 1,
+        trayDockS: [],
+        trayNormals: []
+      };
+
+      async function ensureAudio() {
+        if (!soundEnabled) return;
+        try {
+          if (typeof Tone !== 'undefined' && Tone.context.state !== 'running') {
+            await Tone.start();
+          }
+          if (!synth && typeof Tone !== 'undefined') {
+            synth = new Tone.PolySynth(Tone.Synth, {
+              oscillator: { type: 'triangle' },
+              envelope: { attack: 0.01, decay: 0.12, sustain: 0.05, release: 0.18 }
+            }).toDestination();
+            synth.volume.value = -9;
+          }
+          audioReady = true;
+        } catch (err) {
+          audioReady = false;
+        }
+      }
+
+      function playSound(type) {
+        if (!soundEnabled) return;
+        ensureAudio().then(() => {
+          if (!synth || !audioReady) return;
+          const now = Tone.now();
+          try {
+            if (type === 'release') synth.triggerAttackRelease('C5', '16n', now);
+            else if (type === 'dock') synth.triggerAttackRelease(['E5', 'G5'], '16n', now);
+            else if (type === 'warn') synth.triggerAttackRelease(['F3', 'B2'], '16n', now);
+            else if (type === 'hanged') synth.triggerAttackRelease(['D3', 'G#2'], '4n', now);
+            else if (type === 'win') synth.triggerAttackRelease(['C5', 'E5', 'G5', 'C6'], '8n', now);
+          } catch (err) {
+            // Ignore audio timing issues
+          }
+        });
+      }
+
+      function showToast(msg, isWarn = true) {
+        toastText.textContent = msg;
+        toastBox.className = isWarn
+          ? 'px-5 py-2 rounded-2xl bg-rose-600/95 border border-rose-300/60 text-white font-extrabold text-sm sm:text-base tracking-wide shadow-[0_0_25px_rgba(225,29,72,0.65)] flex items-center gap-2'
+          : 'px-5 py-2 rounded-2xl bg-emerald-600/95 border border-emerald-300/70 text-white font-extrabold text-sm sm:text-base tracking-wide shadow-[0_0_25px_rgba(16,185,129,0.65)] flex items-center gap-2';
+        if (isWarn) beltFullFlash = 1.0;
+        toastBanner.classList.remove('opacity-0', '-translate-y-2');
+        toastBanner.classList.add('opacity-100', 'translate-y-0');
+        if (toastTimeout) clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+          toastBanner.classList.add('opacity-0', '-translate-y-2');
+          toastBanner.classList.remove('opacity-100', 'translate-y-0');
+        }, 2000);
+      }
+
+      function computeLayout() {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = playArea.getBoundingClientRect();
+        const toolbarHeight = document.getElementById('topToolbar')?.offsetHeight || 44;
+        const fallbackHeight = Math.max(220, (window.innerHeight || document.documentElement.clientHeight || 480) - toolbarHeight);
+        const width = Math.max(260, rect.width || window.innerWidth || document.documentElement.clientWidth || 360);
+        const height = Math.max(220, rect.height || fallbackHeight);
+
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const isCompact = height < 440 || width < 480;
+        const isNarrowPortrait = width < 440 && height >= width;
+        const topClearance = isCompact ? 2 : 6;
+        const bottomClearance = isCompact ? 24 : 32;
+        const usableHeight = Math.max(180, height - topClearance - bottomClearance);
+
+        const minHalfDim = Math.min(width * 0.5, usableHeight * 0.5);
+        const maxPadRadius = minHalfDim * (isNarrowPortrait ? 0.84 : (isCompact ? 0.90 : 0.92));
+        const cosEighth = Math.cos(Math.PI / 8);
+
+        layout.octRadius = Math.max(46, maxPadRadius * (isNarrowPortrait ? 0.42 : 0.44));
+        const apothem = layout.octRadius * cosEighth;
+        layout.sideLen = 2 * layout.octRadius * Math.sin(Math.PI / 8);
+
+        const baseTrayWidth = layout.sideLen * 0.34;
+        layout.trayWidth = baseTrayWidth * 1.15;
+        layout.trayLength = baseTrayWidth * 3.55;
+        const trayStartOffset = Math.max(isNarrowPortrait ? 10 : 14, layout.trayWidth * 0.68);
+        layout.padRadius = (apothem + trayStartOffset + layout.trayLength + (isNarrowPortrait ? 10 : 16)) / cosEighth;
+
+        // Position center slightly higher so top gap is tight and bottom trays/hint fit cleanly
+        const effectivePadRadius = Math.min(layout.padRadius, maxPadRadius);
+        const halfBoardHeight = effectivePadRadius;
+        const idealCy = topClearance + halfBoardHeight + 2;
+        const maxSafeCy = height - bottomClearance - halfBoardHeight - 2;
+        layout.cy = maxSafeCy >= idealCy
+          ? idealCy
+          : Math.max(topClearance + usableHeight * 0.46, height * 0.48);
+        layout.cx = width * 0.5;
+        const vertices = [];
+        for (let i = 0; i < 8; i++) {
+          const angle = -Math.PI / 2 - Math.PI / 8 + (i * Math.PI) / 4;
+          vertices.push({
+            x: layout.cx + layout.octRadius * Math.cos(angle),
+            y: layout.cy + layout.octRadius * Math.sin(angle)
+          });
+        }
+
+        layout.beltPath = [];
+        layout.trayDockS = [];
+        layout.trayNormals = [];
+        let accLen = 0;
+
+        for (let i = 0; i < 8; i++) {
+          const v1 = vertices[i];
+          const v2 = vertices[(i + 1) % 8];
+          const dx = v2.x - v1.x;
+          const dy = v2.y - v1.y;
+          const segLen = Math.hypot(dx, dy);
+
+          const midX = (v1.x + v2.x) * 0.5;
+          const midY = (v1.y + v2.y) * 0.5;
+          const nAngle = Math.atan2(midY - layout.cy, midX - layout.cx);
+          const nx = Math.cos(nAngle);
+          const ny = Math.sin(nAngle);
+
+          layout.beltPath.push({
+            x1: v1.x,
+            y1: v1.y,
+            x2: v2.x,
+            y2: v2.y,
+            len: segLen,
+            startS: accLen,
+            angle: Math.atan2(dy, dx),
+            nx,
+            ny
+          });
+
+          layout.trayDockS.push(accLen + segLen * 0.5);
+          layout.trayNormals.push({ nx, ny, angle: nAngle, midX, midY });
+          accLen += segLen;
+        }
+        layout.beltTotalLen = accLen;
+      }
+
+      function getBeltWorldPos(s) {
+        const total = layout.beltTotalLen;
+        const wrapped = ((s % total) + total) % total;
+        for (let i = 0; i < 8; i++) {
+          const seg = layout.beltPath[i];
+          if (wrapped >= seg.startS && wrapped <= seg.startS + seg.len + 0.001) {
+            const t = (wrapped - seg.startS) / seg.len;
+            const bx = seg.x1 + (seg.x2 - seg.x1) * t;
+            const by = seg.y1 + (seg.y2 - seg.y1) * t;
+            return { x: bx, y: by, angle: seg.angle, nx: seg.nx, ny: seg.ny };
+          }
+        }
+        const first = layout.beltPath[0];
+        return { x: first.x1, y: first.y1, angle: first.angle, nx: first.nx, ny: first.ny };
+      }
+
+      function getTrayRowWorldPos(trayIdx, rowIdx) {
+        const info = layout.trayNormals[trayIdx];
+        const rowSpacing = layout.trayLength / 4;
+        const trayStartOffset = Math.max(20, layout.trayWidth * 0.72);
+        const distFromBelt = trayStartOffset + rowSpacing * (rowIdx + 0.5);
+        return {
+          x: info.midX + info.nx * distFromBelt,
+          y: info.midY + info.ny * distFromBelt,
+          angle: info.angle
+        };
+      }
+
+      function getBaseCapForLevel(lvl) {
+        if (lvl === 1) return 7;
+        if (lvl === 2) return 6;
+        if (lvl === 3) return 5;
+        if (lvl === 4) return 6;
+        if (lvl === 5) return 5;
+        if (lvl === 6) return 5;
+        if (lvl === 7) return 5;
+        return 5;
+      }
+
+      function updateLevelButtonsUI() {
+        lvlButtons.forEach(btn => {
+          const lvl = parseInt(btn.dataset.lvl, 10);
+          const isCompleted = completedLevels.has(lvl);
+          btn.textContent = isCompleted ? `${lvl}✓` : `${lvl}`;
+          btn.title = isCompleted ? `Level ${lvl} (Completed)` : `Level ${lvl}`;
+          if (lvl === currentLevel) {
+            btn.className = isCompleted
+              ? 'lvl-btn min-w-[26px] sm:min-w-0 px-1.5 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold bg-emerald-400 text-slate-950 ring-2 ring-white transition'
+              : 'lvl-btn min-w-[26px] sm:min-w-0 px-1.5 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold bg-purple-400 text-slate-950 transition';
+          } else if (isCompleted) {
+            btn.className = 'lvl-btn min-w-[26px] sm:min-w-0 px-1.5 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold bg-emerald-500/90 text-slate-950 hover:bg-emerald-400 transition';
+          } else {
+            btn.className = 'lvl-btn min-w-[26px] sm:min-w-0 px-1.5 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold text-slate-300 hover:bg-slate-800 transition';
+          }
+        });
+      }
+
+      function updateHintBanner() {
+        const allDoneNote = completedLevels.size === 8 ? ' • ✨ All 8 Levels Complete!' : '';
+        if (currentLevel === 1) {
+          hintTextEl.textContent = 'Level 1: Belt Capacity 7 • Match cube color to tray (any tray)' + allDoneNote;
+        } else if (currentLevel === 2) {
+          hintTextEl.textContent = 'Level 2: Belt Capacity 6 • Match cube color to tray (any tray)' + allDoneNote;
+        } else if (currentLevel === 3) {
+          const bonusColName = level3BonusTray >= 0 ? getTrayHomeColor(level3BonusTray).name : 'Marked';
+          hintTextEl.textContent = `Level 3: Belt Capacity 5 (+1 bonus if ${bonusColName} tray fills its home color)` + allDoneNote;
+        } else if (currentLevel === 4) {
+          hintTextEl.textContent = 'Level 4: Belt Capacity 6 • Enter any matching/empty tray temporarily; finish in Home Color tray' + allDoneNote;
+        } else if (currentLevel === 5) {
+          hintTextEl.textContent = 'Level 5: Belt Capacity 5 (+2 bonus on first 2 home-color trays) • Home tray only when empty or matching-only' + allDoneNote;
+        } else if (currentLevel === 6) {
+          hintTextEl.textContent = 'Level 6: Belt Capacity 5 (+1 bonus after 1st tray) • Each tray needs 4 DIFFERENT colored cubes' + allDoneNote;
+        } else if (currentLevel === 7) {
+          hintTextEl.textContent = 'Level 7: BC 5 (+2 bonus across first 2 matched trays) • Collect up to 4 Home cubes, then swap 2 into Opposite tray inner cells' + allDoneNote;
+        } else {
+          hintTextEl.textContent = 'Level 8 (Final): BC 5 (+3 bonus) • Finish all colors in their Home Color trays (Purple enters Home tray only)' + allDoneNote;
+        }
+      }
+
+      function buildBoardFromSnapshot(snapshot) {
+        trays = snapshot.map(row => [...row]);
+        beltCubes = [];
+        enteringCubes = [];
+        particles = [];
+        moves = 0;
+        elapsedMs = 0;
+        timerRunning = false;
+        gameWon = false;
+        gameHanged = false;
+        hoveredTray = -1;
+        beltFullFlash = 0;
+        bonusSlotsAwarded = 0;
+        level3BonusTray = currentLevel === 3 ? Math.floor(Math.random() * 8) : -1;
+        if (winBannerTimeout) {
+          clearTimeout(winBannerTimeout);
+          winBannerTimeout = null;
+        }
+        maxBeltCubes = getBaseCapForLevel(currentLevel);
+
+        winModal.classList.add('hidden');
+        winModal.classList.remove('flex');
+        hangedModal.classList.add('hidden');
+        hangedModal.classList.remove('flex');
+
+        updateLevelButtonsUI();
+        updateHintBanner();
+        updateHUD();
+      }
+
+      function startNewGame(keepSameBoard = false) {
+        if (keepSameBoard && initialSnapshot.length === 8) {
+          buildBoardFromSnapshot(initialSnapshot);
+          return;
+        }
+
+        const pool = [];
+        COLORS.forEach(c => {
+          for (let i = 0; i < 4; i++) pool.push(c.id);
+        });
+
+        for (let i = pool.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [pool[i], pool[j]] = [pool[j], pool[i]];
+        }
+
+        const fresh = [];
+        let idx = 0;
+        for (let t = 0; t < 8; t++) {
+          const row = [];
+          for (let r = 0; r < 4; r++) {
+            row.push(pool[idx++]);
+          }
+          fresh.push(row);
+        }
+
+        if (fresh.every(row => row.every(c => c === row[0]))) {
+          [fresh[0][0], fresh[1][0]] = [fresh[1][0], fresh[0][0]];
+        }
+
+        initialSnapshot = fresh.map(row => [...row]);
+        buildBoardFromSnapshot(initialSnapshot);
+      }
+
+      function setLevel(lvl) {
+        currentLevel = lvl;
+        startNewGame(false);
+      }
+
+      function formatTime(ms) {
+        const totalTenths = Math.floor(ms / 100);
+        const tenths = totalTenths % 10;
+        const totalSec = Math.floor(totalTenths / 10);
+        const secs = totalSec % 60;
+        const mins = Math.floor(totalSec / 60);
+        return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${tenths}`;
+      }
+
+      function isTraySolved(trayIdx) {
+        const row = trays[trayIdx];
+        if (!row) return false;
+        if (currentLevel === 6) {
+          // Level 6: Each tray is solved when all 4 slots contain 4 different colors
+          if (!row[0] || !row[1] || !row[2] || !row[3]) return false;
+          return new Set(row).size === 4;
+        }
+        if (currentLevel === 7) {
+          // Level 7: Outer 2 cells (slots 2 & 3) = own Home Color; Inner 2 cells (slots 0 & 1) = opposite tray's Home Color
+          const homeId = getTrayHomeColor(trayIdx).id;
+          const oppHomeId = getTrayHomeColor((trayIdx + 4) % 8).id;
+          return row[0] === oppHomeId && row[1] === oppHomeId && row[2] === homeId && row[3] === homeId;
+        }
+        const c0 = row[0];
+        if (!c0) return false;
+        for (let i = 1; i < 4; i++) {
+          if (row[i] !== c0) return false;
+        }
+        // Levels 4 and 5 require the full matching tray to be in its Home Color tray.
+        // Level 8 allows temporary matching trays anywhere; only home-color full trays are permanently solved.
+        if ((currentLevel === 4 || currentLevel === 5) && c0 !== getTrayHomeColor(trayIdx).id) {
+          return false;
+        }
+        if (currentLevel === 8 && c0 !== getTrayHomeColor(trayIdx).id) {
+          return false;
+        }
+        return true;
+      }
+
+      function countSolvedTrays() {
+        let count = 0;
+        for (let i = 0; i < 8; i++) {
+          if (isTraySolved(i)) count++;
+        }
+        return count;
+      }
+
+      function refreshLevel8BonusCapacity() {
+        if (currentLevel === 3) {
+          if (bonusSlotsAwarded === 0 && level3BonusTray >= 0) {
+            const row = trays[level3BonusTray];
+            const homeId = getTrayHomeColor(level3BonusTray).id;
+            if (row && row[0] === homeId && row[1] === homeId && row[2] === homeId && row[3] === homeId) {
+              bonusSlotsAwarded = 1;
+              maxBeltCubes = getBaseCapForLevel(3) + 1;
+              showToast(`BONUS! BELT CAP +1 (${maxBeltCubes})`, false);
+            }
+          }
+          return;
+        }
+        if (currentLevel === 5) {
+          let homeFullCount = 0;
+          for (let i = 0; i < 8; i++) {
+            const row = trays[i];
+            const homeId = getTrayHomeColor(i).id;
+            if (row && row[0] === homeId && row[1] === homeId && row[2] === homeId && row[3] === homeId) {
+              homeFullCount++;
+            }
+          }
+          const targetBonus = Math.min(2, homeFullCount);
+          if (targetBonus > bonusSlotsAwarded) {
+            const gained = targetBonus - bonusSlotsAwarded;
+            bonusSlotsAwarded = targetBonus;
+            maxBeltCubes = getBaseCapForLevel(5) + bonusSlotsAwarded;
+            showToast(`BONUS! BELT CAP +${gained} (${maxBeltCubes})`, false);
+          }
+          return;
+        }
+        if (currentLevel === 6) {
+          if (bonusSlotsAwarded === 0 && countSolvedTrays() >= 1) {
+            bonusSlotsAwarded = 1;
+            maxBeltCubes = getBaseCapForLevel(6) + 1;
+            showToast(`BONUS! BELT CAP +1 (${maxBeltCubes})`, false);
+          }
+          return;
+        }
+        if (currentLevel === 7) {
+          const targetBonus = Math.min(2, countSolvedTrays());
+          if (targetBonus > bonusSlotsAwarded) {
+            const gained = targetBonus - bonusSlotsAwarded;
+            bonusSlotsAwarded = targetBonus;
+            maxBeltCubes = getBaseCapForLevel(7) + bonusSlotsAwarded;
+            showToast(`BONUS! BELT CAP +${gained} (${maxBeltCubes})`, false);
+          }
+          return;
+        }
+        if (currentLevel !== 8) return;
+        let homeFullCount = 0;
+        for (let i = 0; i < 8; i++) {
+          const row = trays[i];
+          if (row && row[0] && row[1] && row[2] && row[3]) {
+            const c0 = row[0];
+            if (c0 === row[1] && c0 === row[2] && c0 === row[3] && c0 === getTrayHomeColor(i).id) {
+              homeFullCount++;
+            }
+          }
+        }
+        const targetBonus = Math.min(3, homeFullCount);
+        if (targetBonus > bonusSlotsAwarded) {
+          bonusSlotsAwarded = targetBonus;
+          maxBeltCubes = getBaseCapForLevel(8) + bonusSlotsAwarded;
+          showToast(`BONUS! BELT CAP +1 (${maxBeltCubes})`, false);
+        }
+      }
+
+      function updateHUD() {
+        levelDisplay.textContent = `LVL ${currentLevel}`;
+        timerDisplay.textContent = formatTime(elapsedMs);
+        beltDisplay.textContent = `${beltCubes.length} / ${maxBeltCubes}`;
+        beltDisplay.className = beltCubes.length >= maxBeltCubes
+          ? 'mono text-[11px] sm:text-base font-bold text-rose-400'
+          : 'mono text-[11px] sm:text-base font-bold text-amber-300';
+        movesDisplay.textContent = String(moves);
+        solvedDisplay.textContent = `${countSolvedTrays()} / 8`;
+      }
+
+      function spawnBurst(x, y, colorId, count = 14) {
+        const col = COLOR_MAP[colorId];
+        for (let i = 0; i < count; i++) {
+          const a = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+          const spd = 45 + Math.random() * 110;
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(a) * spd,
+            vy: Math.sin(a) * spd,
+            life: 1,
+            size: 2.5 + Math.random() * 3.5,
+            color: col.top
+          });
+        }
+      }
+
+      function getFrontmostCubeIndex(trayIdx) {
+        const row = trays[trayIdx];
+        for (let r = 0; r < 4; r++) {
+          if (row[r] !== null) return r;
+        }
+        return -1;
+      }
+
+      function getDeepestAvailableSlot(trayIdx) {
+        const row = trays[trayIdx];
+        for (let r = 3; r >= 0; r--) {
+          if (row[r] === null) return r;
+        }
+        return -1;
+      }
+
+      function hasIncomingCubeForTray(trayIdx) {
+        return enteringCubes.some(e => e.trayIdx === trayIdx);
+      }
+
+      function canCubeEnterTray(colorId, trayIdx) {
+        if (currentLevel === 8) {
+          const isPurpleTray = getTrayHomeColor(trayIdx).id === 'purple';
+          if (isPurpleTray && colorId !== 'purple') return false;
+          if (colorId === 'purple' && !isPurpleTray) return false;
+        } else if (currentLevel === 5 && colorId !== getTrayHomeColor(trayIdx).id) {
+          return false;
+        }
+
+        if (hasIncomingCubeForTray(trayIdx)) return false;
+        const slot = getDeepestAvailableSlot(trayIdx);
+        if (slot === -1) return false;
+
+        if (currentLevel === 7) {
+          // Level 7: Home color can enter its Home tray only if the tray is empty or contains ONLY homeId cubes.
+          // Opposite color (oppHomeId) can enter the inner 2 cells (slots 0 & 1) when existing cubes are only homeId/oppHomeId.
+          const homeId = getTrayHomeColor(trayIdx).id;
+          const oppHomeId = getTrayHomeColor((trayIdx + 4) % 8).id;
+          if (colorId !== homeId && colorId !== oppHomeId) return false;
+          const row = trays[trayIdx];
+          if (colorId === homeId) {
+            for (let r = 0; r < 4; r++) {
+              if (row[r] !== null && row[r] !== homeId) return false;
+            }
+            return true;
+          }
+          for (let r = 0; r < 4; r++) {
+            if (row[r] !== null && row[r] !== homeId && row[r] !== oppHomeId) return false;
+          }
+          // Opposite color can only enter the inner 2 cells (slots 0 & 1)
+          return slot <= 1;
+        }
+
+        if (currentLevel === 6) {
+          // Level 6: Tray accepts a cube only if that color is not already in the tray
+          const row = trays[trayIdx];
+          for (let r = 0; r < 4; r++) {
+            if (row[r] === colorId) return false;
+          }
+          return true;
+        }
+
+        if (currentLevel === 5) {
+          // Level 5: Home tray only accepts cubes if every existing cube in the tray matches colorId
+          const row = trays[trayIdx];
+          for (let r = 0; r < 4; r++) {
+            if (row[r] !== null && row[r] !== colorId) return false;
+          }
+          return true;
+        }
+
+        const frontIdx = getFrontmostCubeIndex(trayIdx);
+        if (frontIdx === -1) return true;
+        return trays[trayIdx][frontIdx] === colorId;
+      }
+
+      function checkHangedState() {
+        if (gameWon || gameHanged) return;
+        if (enteringCubes.length > 0) return;
+        if (beltCubes.length < maxBeltCubes) return;
+
+        // Only declare HANGED when belt is at full capacity AND no cube currently on the belt
+        // has any valid tray it can enter right now.
+        for (let i = 0; i < beltCubes.length; i++) {
+          const cube = beltCubes[i];
+          for (let t = 0; t < 8; t++) {
+            if (canCubeEnterTray(cube.colorId, t)) {
+              return;
+            }
+          }
+        }
+
+        gameHanged = true;
+        playSound('hanged');
+        showToast(`HANGED! BELT ${beltCubes.length}/${maxBeltCubes} — NO VALID TRAY`, true);
+        updateHUD();
+      }
+
+      function releaseFrontCubeFromTray(trayIdx) {
+        if (gameWon) return;
+
+        if (beltCubes.length >= maxBeltCubes) {
+          playSound('warn');
+          showToast(`BELT FULL! MAX ${maxBeltCubes} CUBES`);
+          checkHangedState();
+          return;
+        }
+
+        const frontIdx = getFrontmostCubeIndex(trayIdx);
+        if (frontIdx === -1) return;
+
+        const colorId = trays[trayIdx][frontIdx];
+        trays[trayIdx][frontIdx] = null;
+
+        if (!timerRunning) timerRunning = true;
+        moves++;
+
+        const startPos = getTrayRowWorldPos(trayIdx, frontIdx);
+        const dockS = layout.trayDockS[trayIdx];
+        const info = layout.trayNormals[trayIdx];
+
+        beltCubes.push({
+          colorId,
+          s: dockS,
+          launchProgress: 0,
+          fromX: startPos.x,
+          fromY: startPos.y,
+          fromAngle: info.angle,
+          ignoreTray: trayIdx,
+          ignoreTimer: 0.42
+        });
+
+        spawnBurst(startPos.x, startPos.y, colorId, 8);
+        playSound('release');
+        updateHUD();
+      }
+
+      function updateSimulation(dt) {
+        if (timerRunning && !gameWon) {
+          elapsedMs += dt * 1000;
+          timerDisplay.textContent = formatTime(elapsedMs);
+        }
+
+        if (beltFullFlash > 0) {
+          beltFullFlash = Math.max(0, beltFullFlash - dt * 2.2);
+        }
+
+        const baseBeltSpeed = layout.beltTotalLen * 0.24 * speedMultiplier;
+        beltAnimOffset = (beltAnimOffset + baseBeltSpeed * dt) % 24;
+
+        oceanWaveTime += dt;
+
+        for (let i = beltCubes.length - 1; i >= 0; i--) {
+          const cube = beltCubes[i];
+
+          if (cube.launchProgress < 1) {
+            cube.launchProgress = Math.min(1, cube.launchProgress + dt * 6.5 * Math.max(0.5, speedMultiplier));
+          }
+
+          if (cube.ignoreTimer > 0) {
+            cube.ignoreTimer -= dt;
+            if (cube.ignoreTimer <= 0) cube.ignoreTray = -1;
+          }
+
+          const prevS = cube.s;
+          const stepS = baseBeltSpeed * dt;
+          const nextS = (prevS + stepS) % layout.beltTotalLen;
+          cube.s = nextS;
+
+          if (cube.launchProgress >= 0.6) {
+            for (let t = 0; t < 8; t++) {
+              if (t === cube.ignoreTray && cube.ignoreTimer > 0) continue;
+              const dockS = layout.trayDockS[t];
+
+              // Check if the cube crossed dockS during this frame (or is within docking proximity)
+              const distFromPrev = ((dockS - prevS) + layout.beltTotalLen) % layout.beltTotalLen;
+              const distToNext = ((dockS - nextS) + layout.beltTotalLen) % layout.beltTotalLen;
+              const crossedDock = distFromPrev <= stepS + 2;
+              const nearDock = distToNext <= 6 || (layout.beltTotalLen - distToNext) <= 6;
+
+              if ((crossedDock || nearDock) && canCubeEnterTray(cube.colorId, t)) {
+                const targetSlot = getDeepestAvailableSlot(t);
+                if (targetSlot !== -1) {
+                  const beltWorld = getBeltWorldPos(dockS);
+                  const targetWorld = getTrayRowWorldPos(t, targetSlot);
+                  const trayInfo = layout.trayNormals[t];
+
+                  enteringCubes.push({
+                    colorId: cube.colorId,
+                    trayIdx: t,
+                    slotIdx: targetSlot,
+                    fromX: beltWorld.x,
+                    fromY: beltWorld.y,
+                    toX: targetWorld.x,
+                    toY: targetWorld.y,
+                    angle: trayInfo.angle,
+                    progress: 0
+                  });
+
+                  beltCubes.splice(i, 1);
+                  updateHUD();
+                  break;
+                }
+              }
+            }
+          }
+        }
+
+        for (let i = enteringCubes.length - 1; i >= 0; i--) {
+          const ent = enteringCubes[i];
+          ent.progress += dt * 5.2 * Math.max(0.65, speedMultiplier);
+          if (ent.progress >= 1) {
+            trays[ent.trayIdx][ent.slotIdx] = ent.colorId;
+            enteringCubes.splice(i, 1);
+            playSound('dock');
+            spawnBurst(ent.toX, ent.toY, ent.colorId, 10);
+
+            if (isTraySolved(ent.trayIdx)) {
+              const info = layout.trayNormals[ent.trayIdx];
+              spawnBurst(
+                info.midX + info.nx * layout.trayLength * 0.5,
+                info.midY + info.ny * layout.trayLength * 0.5,
+                ent.colorId,
+                22
+              );
+              refreshLevel8BonusCapacity();
+            }
+
+            // Re-evaluate hanged status if a cube entered and freed capacity
+            if (gameHanged && beltCubes.length < maxBeltCubes) {
+              gameHanged = false;
+            }
+
+            updateHUD();
+
+            if (beltCubes.length === 0 && enteringCubes.length === 0 && countSolvedTrays() === 8) {
+              gameWon = true;
+              timerRunning = false;
+              completedLevels.add(currentLevel);
+              saveCompletedLevels();
+              updateLevelButtonsUI();
+              updateHintBanner();
+              playSound('win');
+
+              const allEightDone = completedLevels.size === 8;
+              finalTimeEl.textContent = formatTime(elapsedMs);
+              finalMovesEl.textContent = String(moves);
+              winTitleEl.textContent = allEightDone ? '🎉 Congratulations! All 8 Levels Complete!' : `Level ${currentLevel} Complete!`;
+              winSubtitleEl.textContent = allEightDone
+                ? 'Rainbow pond unlocked in the center! Restart or pick any level anytime.'
+                : `${completedLevels.size} / 8 levels marked complete. Finish all 8 to unlock the Rainbow Pond!`;
+
+              winModal.classList.remove('hidden');
+              winModal.classList.add('flex');
+
+              if (allEightDone) {
+                showToast('🎉 CONGRATULATIONS! ALL 8 LEVELS COMPLETE!', false);
+                if (winBannerTimeout) clearTimeout(winBannerTimeout);
+                winBannerTimeout = setTimeout(() => {
+                  winModal.classList.add('hidden');
+                  winModal.classList.remove('flex');
+                }, 2800);
+              }
+            }
+          }
+        }
+
+        checkHangedState();
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vx *= 0.92;
+          p.vy *= 0.92;
+          p.life -= dt * 2.1;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+      }
+
+      function drawPolygon(points, fillStyle, strokeStyle, lineWidth = 1) {
+        ctx.beginPath();
+        ctx.moveTo(points[0].x, points[0].y);
+        for (let i = 1; i < points.length; i++) {
+          ctx.lineTo(points[i].x, points[i].y);
+        }
+        ctx.closePath();
+        if (fillStyle) {
+          ctx.fillStyle = fillStyle;
+          ctx.fill();
+        }
+        if (strokeStyle) {
+          ctx.strokeStyle = strokeStyle;
+          ctx.lineWidth = lineWidth;
+          ctx.stroke();
+        }
+      }
+
+      function drawCube3D(x, y, size, colorId, angleRad = 0, scale = 1, alpha = 1) {
+        const col = COLOR_MAP[colorId];
+        if (!col) return;
+
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angleRad);
+        ctx.scale(scale, scale);
+        ctx.globalAlpha = alpha;
+
+        const half = size * 0.5;
+
+        // Soft drop shadow
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+        ctx.beginPath();
+        ctx.roundRect(-half + 2, -half + 2, size, size, 4);
+        ctx.fill();
+
+        // Main cube body
+        ctx.beginPath();
+        ctx.roundRect(-half, -half, size, size, 4);
+        ctx.fillStyle = col.top;
+        ctx.fill();
+        ctx.strokeStyle = col.stroke;
+        ctx.lineWidth = 1.25;
+        ctx.stroke();
+
+        // Subtle inner bevel highlight
+        ctx.beginPath();
+        ctx.roundRect(-half + 2, -half + 2, size - 4, size - 4, 3);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      function drawBoard() {
+        const width = playArea.clientWidth;
+        const height = playArea.clientHeight;
+        ctx.clearRect(0, 0, width, height);
+
+        const bgGrad = ctx.createRadialGradient(
+          layout.cx,
+          layout.cy,
+          layout.octRadius * 0.2,
+          layout.cx,
+          layout.cy,
+          Math.max(width, height) * 0.72
+        );
+        bgGrad.addColorStop(0, '#0f172a');
+        bgGrad.addColorStop(1, '#070a12');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, width, height);
+
+        const outerPadVerts = [];
+        for (let i = 0; i < 8; i++) {
+          const a = -Math.PI / 2 - Math.PI / 8 + (i * Math.PI) / 4;
+          outerPadVerts.push({
+            x: layout.cx + layout.padRadius * Math.cos(a),
+            y: layout.cy + layout.padRadius * Math.sin(a)
+          });
+        }
+        drawPolygon(outerPadVerts, 'rgba(30, 41, 59, 0.88)', 'rgba(148, 163, 184, 0.42)', 2);
+
+        const cubeSize = Math.min(layout.trayWidth * 0.72, (layout.trayLength / 4) * 0.8);
+        for (let t = 0; t < 8; t++) {
+          const info = layout.trayNormals[t];
+          const solved = isTraySolved(t);
+          const hovered = hoveredTray === t;
+
+          ctx.save();
+          ctx.translate(info.midX, info.midY);
+          ctx.rotate(info.angle);
+
+          const trayStartOffset = Math.max(20, layout.trayWidth * 0.72);
+          const trayOuterX = trayStartOffset + layout.trayLength;
+          const halfW = layout.trayWidth * 0.5;
+
+          ctx.fillStyle = solved
+            ? 'rgba(16, 185, 129, 0.14)'
+            : hovered
+              ? 'rgba(56, 189, 248, 0.16)'
+              : 'rgba(15, 23, 42, 0.78)';
+          ctx.beginPath();
+          ctx.roundRect(trayStartOffset, -halfW, layout.trayLength, layout.trayWidth, 6);
+          ctx.fill();
+
+          ctx.strokeStyle = solved
+            ? 'rgba(52, 211, 153, 0.75)'
+            : hovered
+              ? 'rgba(56, 189, 248, 0.85)'
+              : 'rgba(148, 163, 184, 0.55)';
+          ctx.lineWidth = solved || hovered ? 3 : 2.5;
+          ctx.stroke();
+
+          const homeCol = getTrayHomeColor(t);
+          const markerOffset = 5;
+          const isL3BonusTray = currentLevel === 3 && t === level3BonusTray;
+          ctx.fillStyle = homeCol.top;
+          ctx.fillRect(trayOuterX + markerOffset, -halfW * 0.85, 2, layout.trayWidth * 0.85);
+          if (homeCol.id === 'black') {
+            ctx.strokeStyle = 'rgba(226, 232, 240, 0.65)';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(trayOuterX + markerOffset, -halfW * 0.85, 2, layout.trayWidth * 0.85);
+          }
+          if (isL3BonusTray) {
+            ctx.save();
+            ctx.strokeStyle = '#fbbf24';
+            ctx.lineWidth = 1.8;
+            ctx.strokeRect(trayOuterX + markerOffset - 3, -halfW * 0.85 - 3, 8, layout.trayWidth * 0.85 + 6);
+            ctx.fillStyle = '#fbbf24';
+            ctx.font = '800 9px "JetBrains Mono", monospace';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('+1', trayOuterX + markerOffset + 7, 0);
+            ctx.restore();
+          }
+
+          const rowSpacing = layout.trayLength / 4;
+          for (let r = 0; r < 4; r++) {
+            const slotCenter = trayStartOffset + rowSpacing * (r + 0.5);
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.24)';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(
+              slotCenter - cubeSize * 0.46,
+              -cubeSize * 0.46,
+              cubeSize * 0.92,
+              cubeSize * 0.92
+            );
+          }
+
+          ctx.restore();
+        }
+
+        const beltVerts = layout.beltPath.map(seg => ({ x: seg.x1, y: seg.y1 }));
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(beltVerts[0].x, beltVerts[0].y);
+        for (let i = 1; i < 8; i++) ctx.lineTo(beltVerts[i].x, beltVerts[i].y);
+        ctx.closePath();
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = Math.max(24, cubeSize * 1.45);
+        ctx.strokeStyle = beltFullFlash > 0
+          ? `rgba(244, 63, 94, ${0.45 + beltFullFlash * 0.45})`
+          : '#1e293b';
+        ctx.stroke();
+
+        ctx.lineWidth = Math.max(18, cubeSize * 1.15);
+        ctx.strokeStyle = '#0f172a';
+        ctx.stroke();
+
+        ctx.setLineDash([8, 16]);
+        ctx.lineDashOffset = -beltAnimOffset;
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = beltFullFlash > 0 ? '#fda4af' : 'rgba(56, 189, 248, 0.55)';
+        ctx.stroke();
+        ctx.restore();
+
+        const innerRadius = layout.octRadius - Math.max(15, cubeSize * 0.8);
+        const innerVerts = [];
+        for (let i = 0; i < 8; i++) {
+          const a = -Math.PI / 2 - Math.PI / 8 + (i * Math.PI) / 4;
+          innerVerts.push({
+            x: layout.cx + innerRadius * Math.cos(a),
+            y: layout.cy + innerRadius * Math.sin(a)
+          });
+        }
+
+        const showRainbowPond = completedLevels.size === 8;
+        if (showRainbowPond) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(innerVerts[0].x, innerVerts[0].y);
+          for (let i = 1; i < 8; i++) ctx.lineTo(innerVerts[i].x, innerVerts[i].y);
+          ctx.closePath();
+          ctx.clip();
+
+          const oceanGrad = ctx.createRadialGradient(
+            layout.cx,
+            layout.cy,
+            4,
+            layout.cx,
+            layout.cy,
+            innerRadius
+          );
+          oceanGrad.addColorStop(0, '#0ea5e9');
+          oceanGrad.addColorStop(0.55, '#0369a1');
+          oceanGrad.addColorStop(1, '#082f49');
+          ctx.fillStyle = oceanGrad;
+          ctx.fillRect(layout.cx - innerRadius, layout.cy - innerRadius, innerRadius * 2, innerRadius * 2);
+
+          const waveCount = 7;
+          const maxWaveR = innerRadius * 1.15;
+          for (let w = 0; w < waveCount; w++) {
+            const phase = (oceanWaveTime * 0.36 + w / waveCount) % 1;
+            const waveR = phase * maxWaveR;
+            const alpha = Math.sin(phase * Math.PI) * 0.85;
+            const hue = (w * 52 + oceanWaveTime * 55) % 360;
+
+            ctx.beginPath();
+            ctx.arc(layout.cx, layout.cy, waveR, 0, Math.PI * 2);
+            ctx.strokeStyle = `hsla(${hue}, 92%, 64%, ${alpha.toFixed(3)})`;
+            ctx.lineWidth = 3 + (1 - phase) * 3;
+            ctx.stroke();
+          }
+
+          ctx.restore();
+          drawPolygon(innerVerts, null, 'rgba(125, 211, 252, 0.75)', 2);
+        } else {
+          drawPolygon(innerVerts, '#0b1120', 'rgba(56, 189, 248, 0.25)', 1.5);
+        }
+
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const lineGap = Math.max(8, Math.round(innerRadius * 0.13));
+        if (showRainbowPond) {
+          if (gameHanged) {
+            ctx.fillStyle = '#fda4af';
+            ctx.font = `800 ${Math.max(9, Math.round(innerRadius * 0.11))}px "JetBrains Mono", monospace`;
+            ctx.fillText('HANGED', layout.cx, layout.cy - lineGap * 1.45);
+          }
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+          ctx.font = `800 ${Math.max(10, Math.round(innerRadius * 0.13))}px Inter, sans-serif`;
+          ctx.fillText('ALL 8 LEVELS COMPLETE', layout.cx, layout.cy - lineGap * 0.45);
+          ctx.fillStyle = '#bae6fd';
+          ctx.font = `700 ${Math.max(9, Math.round(innerRadius * 0.105))}px "JetBrains Mono", monospace`;
+          ctx.fillText('RAINBOW POND UNLOCKED', layout.cx, layout.cy + lineGap * 0.75);
+        } else {
+          if (gameHanged) {
+            ctx.fillStyle = '#fb7185';
+            ctx.font = `800 ${Math.max(9, Math.round(innerRadius * 0.12))}px "JetBrains Mono", monospace`;
+            ctx.fillText('HANGED', layout.cx, layout.cy - lineGap * 1.45);
+          }
+          ctx.fillStyle = 'rgba(148, 163, 184, 0.75)';
+          ctx.font = `800 ${Math.max(10, Math.round(innerRadius * 0.145))}px Inter, sans-serif`;
+          ctx.fillText(`LEVEL ${currentLevel}`, layout.cx, layout.cy - lineGap * 0.35);
+          ctx.fillStyle = gameHanged ? '#fda4af' : 'rgba(56, 189, 248, 0.75)';
+          ctx.font = `700 ${Math.max(9, Math.round(innerRadius * 0.115))}px "JetBrains Mono", monospace`;
+          ctx.fillText(`CAP ${beltCubes.length}/${maxBeltCubes}`, layout.cx, layout.cy + lineGap * 0.85);
+        }
+        ctx.restore();
+
+        for (let t = 0; t < 8; t++) {
+          for (let r = 3; r >= 0; r--) {
+            const colorId = trays[t][r];
+            if (!colorId) continue;
+            const pos = getTrayRowWorldPos(t, r);
+            drawCube3D(pos.x, pos.y, cubeSize, colorId, pos.angle, 1, 1);
+          }
+        }
+
+        for (let i = 0; i < beltCubes.length; i++) {
+          const cube = beltCubes[i];
+          const beltPos = getBeltWorldPos(cube.s);
+          const ease = 1 - Math.pow(1 - cube.launchProgress, 3);
+          const x = cube.fromX + (beltPos.x - cube.fromX) * ease;
+          const y = cube.fromY + (beltPos.y - cube.fromY) * ease;
+          const angle = cube.fromAngle + (beltPos.angle - cube.fromAngle) * ease;
+          drawCube3D(x, y, cubeSize * 0.94, cube.colorId, angle, 1.04, 1);
+        }
+
+        for (let i = 0; i < enteringCubes.length; i++) {
+          const ent = enteringCubes[i];
+          const ease = 1 - Math.pow(1 - ent.progress, 3);
+          const x = ent.fromX + (ent.toX - ent.fromX) * ease;
+          const y = ent.fromY + (ent.toY - ent.fromY) * ease;
+          drawCube3D(x, y, cubeSize, ent.colorId, ent.angle, 1, 1);
+        }
+
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, p.life);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      function hitTestTray(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        const px = clientX - rect.left;
+        const py = clientY - rect.top;
+
+        for (let t = 0; t < 8; t++) {
+          const info = layout.trayNormals[t];
+          const dx = px - info.midX;
+          const dy = py - info.midY;
+
+          const cos = Math.cos(-info.angle);
+          const sin = Math.sin(-info.angle);
+          const localX = dx * cos - dy * sin;
+          const localY = dx * sin + dy * cos;
+
+          if (
+            localX >= 4 &&
+            localX <= layout.trayLength + 44 &&
+            Math.abs(localY) <= layout.trayWidth * 0.78
+          ) {
+            return t;
+          }
+        }
+        return -1;
+      }
+
+      canvas.addEventListener('pointermove', e => {
+        const t = hitTestTray(e.clientX, e.clientY);
+        hoveredTray = t;
+        canvas.style.cursor = t !== -1 && getFrontmostCubeIndex(t) !== -1 ? 'pointer' : 'default';
+      });
+
+      canvas.addEventListener('pointerleave', () => {
+        hoveredTray = -1;
+        canvas.style.cursor = 'default';
+      });
+
+      canvas.addEventListener('pointerdown', e => {
+        if (e.cancelable) e.preventDefault();
+        ensureAudio();
+        const t = hitTestTray(e.clientX, e.clientY);
+        if (t !== -1) {
+          releaseFrontCubeFromTray(t);
+        }
+      });
+
+      speedButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+          speedMultiplier = parseFloat(btn.dataset.speed);
+          speedButtons.forEach(b => {
+            b.className = 'speed-btn px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-lg text-[10px] sm:text-[11px] font-bold text-slate-300 hover:bg-slate-800 transition';
+          });
+          btn.className = 'speed-btn px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-lg text-[10px] sm:text-[11px] font-bold bg-cyan-500 text-slate-950 transition';
+        });
+      });
+
+      lvlButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const lvl = parseInt(btn.dataset.lvl, 10);
+          setLevel(lvl);
+          if (window.innerWidth < 640 && controlsDrawer && !controlsDrawer.classList.contains('hidden')) {
+            controlsDrawer.classList.add('hidden');
+            controlsDrawer.classList.remove('flex');
+            computeLayout();
+          }
+        });
+      });
+
+      restartBtn.addEventListener('click', () => {
+        ensureAudio();
+        startNewGame(false);
+      });
+
+      replayBtn.addEventListener('click', () => {
+        ensureAudio();
+        startNewGame(true);
+      });
+
+      playAgainBtn.addEventListener('click', () => {
+        ensureAudio();
+        const nextLevel = (currentLevel % 8) + 1;
+        setLevel(nextLevel);
+      });
+
+      hangedReplayBtn.addEventListener('click', () => {
+        ensureAudio();
+        startNewGame(true);
+      });
+
+      hangedNewBtn.addEventListener('click', () => {
+        ensureAudio();
+        startNewGame(false);
+      });
+
+      soundBtn.addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        soundIcon.textContent = soundEnabled ? '🔊' : '🔇';
+        if (soundEnabled) ensureAudio();
+      });
+
+      helpBtn.addEventListener('click', () => {
+        helpModal.classList.remove('hidden');
+        helpModal.classList.add('flex');
+      });
+
+      function closeHelp() {
+        helpModal.classList.add('hidden');
+        helpModal.classList.remove('flex');
+      }
+
+      closeHelpBtn.addEventListener('click', closeHelp);
+      startPlayingBtn.addEventListener('click', closeHelp);
+      helpModal.addEventListener('click', e => {
+        if (e.target === helpModal) closeHelp();
+      });
+
+      if (toggleControlsBtn && controlsDrawer) {
+        toggleControlsBtn.addEventListener('click', () => {
+          controlsDrawer.classList.toggle('hidden');
+          controlsDrawer.classList.toggle('flex');
+          computeLayout();
+        });
+      }
+
+      function toggleFullscreen() {
+        const el = document.documentElement;
+        if (!document.fullscreenElement) {
+          const req = el.requestFullscreen ? el.requestFullscreen() : (el.webkitRequestFullscreen && el.webkitRequestFullscreen());
+          if (req && typeof req.catch === 'function') {
+            req.catch(() => showToast('Rotate phone or expand Google Sites frame for full view', false));
+          }
+        } else {
+          if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+          else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+        }
+        setTimeout(computeLayout, 150);
+      }
+
+      if (fullscreenBtn) fullscreenBtn.addEventListener('click', toggleFullscreen);
+      if (fullscreenBtnMobile) fullscreenBtnMobile.addEventListener('click', toggleFullscreen);
+
+      let lastFrameTime = performance.now();
+      function frameLoop(now) {
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
+        lastFrameTime = now;
+
+        updateSimulation(dt);
+        drawBoard();
+        requestAnimationFrame(frameLoop);
+      }
+
+      window.addEventListener('resize', computeLayout);
+      if (typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(() => computeLayout()).observe(playArea);
+      }
+
+      window.onload = function () {
+        computeLayout();
+        startNewGame(false);
+        setTimeout(computeLayout, 120);
+        requestAnimationFrame(frameLoop);
+      };
+    })();
+  </script>
+</body>
+</html>
