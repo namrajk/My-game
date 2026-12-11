@@ -41,20 +41,20 @@
       flex: 1 0 auto;
       position: relative;
       width: 100%;
-      height: clamp(380px, 74dvh, 780px);
-      min-height: 380px;
+      height: clamp(390px, 74dvh, 780px);
+      min-height: 390px;
       background-color: #070a12;
     }
     @media (max-width: 639px) and (orientation: portrait) {
       #playArea {
         width: 100%;
-        height: 410px;
-        min-height: 410px;
+        height: 425px;
+        min-height: 425px;
       }
     }
     @media (orientation: landscape) and (max-height: 500px) {
       #playArea {
-        height: clamp(320px, 85dvh, 520px);
+        height: clamp(330px, 85dvh, 520px);
       }
     }
     #gameCanvas {
@@ -190,9 +190,10 @@
       </div>
     </div>
 
-    <!-- Bottom Instruction Pill -->
-    <div id="hintBanner" class="absolute bottom-2 left-1/2 -translate-x-1/2 z-10 pointer-events-none px-3 py-1 rounded-full glass-panel text-[10px] sm:text-xs text-slate-300 text-center max-w-[94vw] truncate">
-      <span id="hintText">Level 1: Belt Capacity 7 • Match cube color to tray (any tray)</span>
+    <!-- Bottom Instruction Pill (2 lines) -->
+    <div id="hintBanner" class="absolute bottom-1.5 left-1/2 -translate-x-1/2 z-10 pointer-events-none px-3 py-1 rounded-2xl glass-panel text-[10px] sm:text-xs text-slate-200 text-center leading-tight w-[95vw] max-w-xl">
+      <div id="hintLine1" class="font-bold text-cyan-300">Level 1 • Belt Cap: 7</div>
+      <div id="hintLine2" class="text-slate-300">Group 4 matching cubes in any tray.</div>
     </div>
   </main>
 
@@ -319,16 +320,14 @@
       const toastBanner = document.getElementById('toastBanner');
       const toastBox = document.getElementById('toastBox');
       const toastText = document.getElementById('toastText');
-      const hintTextEl = document.getElementById('hintText');
+      const hintLine1El = document.getElementById('hintLine1');
+      const hintLine2El = document.getElementById('hintLine2');
       const speedButtons = document.querySelectorAll('.speed-btn');
       const lvlButtons = document.querySelectorAll('.lvl-btn');
       const toggleControlsBtn = document.getElementById('toggleControlsBtn');
       const controlsDrawer = document.getElementById('controlsDrawer');
       const fullscreenBtn = document.getElementById('fullscreenBtn');
       const fullscreenBtnMobile = document.getElementById('fullscreenBtnMobile');
-      const topToolbar = document.getElementById('topToolbar');
-      const openMenuBtn = document.getElementById('openMenuBtn');
-      const hideMenuBtn = document.getElementById('hideMenuBtn');
 
       const COLORS = [
         { id: 'white',  name: 'White',  top: '#ffffff', left: '#e2e8f0', right: '#cbd5e1', stroke: '#94a3b8' },
@@ -466,10 +465,10 @@
         canvas.height = Math.floor(height * dpr);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-        const isCompact = height < 440 || width < 480;
+        const isCompact = height < 450 || width < 480;
         const isNarrowPortrait = width < 440 && height >= width;
         const topClearance = isCompact ? 2 : 6;
-        const bottomClearance = isCompact ? 24 : 32;
+        const bottomClearance = isCompact ? 36 : 44;
         const usableHeight = Math.max(180, height - topClearance - bottomClearance);
 
         const minHalfDim = Math.min(width * 0.5, usableHeight * 0.5);
@@ -486,15 +485,15 @@
         const trayStartOffset = Math.max(isNarrowPortrait ? 10 : 14, layout.trayWidth * 0.68);
         layout.padRadius = (apothem + trayStartOffset + layout.trayLength + (isNarrowPortrait ? 10 : 16)) / cosEighth;
 
-        // Position center slightly higher so top gap is tight and bottom trays/hint fit cleanly
         const effectivePadRadius = Math.min(layout.padRadius, maxPadRadius);
         const halfBoardHeight = effectivePadRadius;
         const idealCy = topClearance + halfBoardHeight + 2;
         const maxSafeCy = height - bottomClearance - halfBoardHeight - 2;
         layout.cy = maxSafeCy >= idealCy
           ? idealCy
-          : Math.max(topClearance + usableHeight * 0.46, height * 0.48);
+          : Math.max(topClearance + usableHeight * 0.45, height * 0.46);
         layout.cx = width * 0.5;
+
         const vertices = [];
         for (let i = 0; i < 8; i++) {
           const angle = -Math.PI / 2 - Math.PI / 8 + (i * Math.PI) / 4;
@@ -599,24 +598,32 @@
       }
 
       function updateHintBanner() {
-        const allDoneNote = completedLevels.size === 8 ? ' • ✨ All 8 Levels Complete!' : '';
+        const allDoneTag = completedLevels.size === 8 ? ' • ✨ All 8 Complete!' : '';
         if (currentLevel === 1) {
-          hintTextEl.textContent = 'Level 1: Belt Capacity 7 • Match cube color to tray (any tray)' + allDoneNote;
+          hintLine1El.textContent = `Level 1 • Belt Cap: 7${allDoneTag}`;
+          hintLine2El.textContent = 'Group 4 matching cubes in any tray.';
         } else if (currentLevel === 2) {
-          hintTextEl.textContent = 'Level 2: Belt Capacity 6 • Match cube color to tray (any tray)' + allDoneNote;
+          hintLine1El.textContent = `Level 2 • Belt Cap: 6${allDoneTag}`;
+          hintLine2El.textContent = 'Group 4 matching cubes in any tray.';
         } else if (currentLevel === 3) {
           const bonusColName = level3BonusTray >= 0 ? getTrayHomeColor(level3BonusTray).name : 'Marked';
-          hintTextEl.textContent = `Level 3: Belt Capacity 5 (+1 bonus if ${bonusColName} tray fills its home color)` + allDoneNote;
+          hintLine1El.textContent = `Level 3 • Belt Cap: 5 (+1 if ${bonusColName} tray gets ${bonusColName})${allDoneTag}`;
+          hintLine2El.textContent = 'Fill +1 tray with Home Color; other 7 trays take any 4 matching.';
         } else if (currentLevel === 4) {
-          hintTextEl.textContent = 'Level 4: Belt Capacity 6 • Enter any matching/empty tray temporarily; finish in Home Color tray' + allDoneNote;
+          hintLine1El.textContent = `Level 4 • Belt Cap: 6${allDoneTag}`;
+          hintLine2El.textContent = 'Use any tray temporarily; finish in Home Color tray.';
         } else if (currentLevel === 5) {
-          hintTextEl.textContent = 'Level 5: Belt Capacity 5 (+2 bonus on first 2 home-color trays) • Home tray only when empty or matching-only' + allDoneNote;
+          hintLine1El.textContent = `Level 5 • Belt Cap: 5 (+2 on first 2 Home trays)${allDoneTag}`;
+          hintLine2El.textContent = 'Cubes enter only their empty/matching Home tray.';
         } else if (currentLevel === 6) {
-          hintTextEl.textContent = 'Level 6: Belt Capacity 5 (+1 bonus after 1st tray) • Each tray needs 4 DIFFERENT colored cubes' + allDoneNote;
+          hintLine1El.textContent = `Level 6 • Belt Cap: 5 (+1 after 1st tray)${allDoneTag}`;
+          hintLine2El.textContent = 'Fill each tray with 4 DIFFERENT colored cubes.';
         } else if (currentLevel === 7) {
-          hintTextEl.textContent = 'Level 7: BC 5 (+2 bonus across first 2 matched trays) • Collect up to 4 Home cubes, then swap 2 into Opposite tray inner cells' + allDoneNote;
+          hintLine1El.textContent = `Level 7 • Belt Cap: 5 (+2 on first 2 trays)${allDoneTag}`;
+          hintLine2El.textContent = 'Put 2 Opposite cubes inner, 2 Home cubes outer.';
         } else {
-          hintTextEl.textContent = 'Level 8 (Final): BC 5 (+3 bonus) • Finish all colors in their Home Color trays (Purple enters Home tray only)' + allDoneNote;
+          hintLine1El.textContent = `Level 8 • Belt Cap: 5 (+3 on first 3 Home trays)${allDoneTag}`;
+          hintLine2El.textContent = 'Finish all in Home trays; Purple enters Home tray only.';
         }
       }
 
@@ -702,12 +709,10 @@
         const row = trays[trayIdx];
         if (!row) return false;
         if (currentLevel === 6) {
-          // Level 6: Each tray is solved when all 4 slots contain 4 different colors
           if (!row[0] || !row[1] || !row[2] || !row[3]) return false;
           return new Set(row).size === 4;
         }
         if (currentLevel === 7) {
-          // Level 7: Outer 2 cells (slots 2 & 3) = own Home Color; Inner 2 cells (slots 0 & 1) = opposite tray's Home Color
           const homeId = getTrayHomeColor(trayIdx).id;
           const oppHomeId = getTrayHomeColor((trayIdx + 4) % 8).id;
           return row[0] === oppHomeId && row[1] === oppHomeId && row[2] === homeId && row[3] === homeId;
@@ -717,8 +722,6 @@
         for (let i = 1; i < 4; i++) {
           if (row[i] !== c0) return false;
         }
-        // Levels 4 and 5 require the full matching tray to be in its Home Color tray.
-        // Level 8 allows temporary matching trays anywhere; only home-color full trays are permanently solved.
         if ((currentLevel === 4 || currentLevel === 5) && c0 !== getTrayHomeColor(trayIdx).id) {
           return false;
         }
@@ -866,8 +869,6 @@
         if (slot === -1) return false;
 
         if (currentLevel === 7) {
-          // Level 7: Home color can enter its Home tray only if the tray is empty or contains ONLY homeId cubes.
-          // Opposite color (oppHomeId) can enter the inner 2 cells (slots 0 & 1) when existing cubes are only homeId/oppHomeId.
           const homeId = getTrayHomeColor(trayIdx).id;
           const oppHomeId = getTrayHomeColor((trayIdx + 4) % 8).id;
           if (colorId !== homeId && colorId !== oppHomeId) return false;
@@ -881,12 +882,10 @@
           for (let r = 0; r < 4; r++) {
             if (row[r] !== null && row[r] !== homeId && row[r] !== oppHomeId) return false;
           }
-          // Opposite color can only enter the inner 2 cells (slots 0 & 1)
           return slot <= 1;
         }
 
         if (currentLevel === 6) {
-          // Level 6: Tray accepts a cube only if that color is not already in the tray
           const row = trays[trayIdx];
           for (let r = 0; r < 4; r++) {
             if (row[r] === colorId) return false;
@@ -895,7 +894,6 @@
         }
 
         if (currentLevel === 5) {
-          // Level 5: Home tray only accepts cubes if every existing cube in the tray matches colorId
           const row = trays[trayIdx];
           for (let r = 0; r < 4; r++) {
             if (row[r] !== null && row[r] !== colorId) return false;
@@ -913,8 +911,6 @@
         if (enteringCubes.length > 0) return;
         if (beltCubes.length < maxBeltCubes) return;
 
-        // Only declare HANGED when belt is at full capacity AND no cube currently on the belt
-        // has any valid tray it can enter right now.
         for (let i = 0; i < beltCubes.length; i++) {
           const cube = beltCubes[i];
           for (let t = 0; t < 8; t++) {
@@ -1006,7 +1002,6 @@
               if (t === cube.ignoreTray && cube.ignoreTimer > 0) continue;
               const dockS = layout.trayDockS[t];
 
-              // Check if the cube crossed dockS during this frame (or is within docking proximity)
               const distFromPrev = ((dockS - prevS) + layout.beltTotalLen) % layout.beltTotalLen;
               const distToNext = ((dockS - nextS) + layout.beltTotalLen) % layout.beltTotalLen;
               const crossedDock = distFromPrev <= stepS + 2;
@@ -1060,7 +1055,6 @@
               refreshLevel8BonusCapacity();
             }
 
-            // Re-evaluate hanged status if a cube entered and freed capacity
             if (gameHanged && beltCubes.length < maxBeltCubes) {
               gameHanged = false;
             }
@@ -1142,13 +1136,11 @@
 
         const half = size * 0.5;
 
-        // Soft drop shadow
         ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
         ctx.beginPath();
         ctx.roundRect(-half + 2, -half + 2, size, size, 4);
         ctx.fill();
 
-        // Main cube body
         ctx.beginPath();
         ctx.roundRect(-half, -half, size, size, 4);
         ctx.fillStyle = col.top;
@@ -1157,7 +1149,6 @@
         ctx.lineWidth = 1.25;
         ctx.stroke();
 
-        // Subtle inner bevel highlight
         ctx.beginPath();
         ctx.roundRect(-half + 2, -half + 2, size - 4, size - 4, 3);
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
